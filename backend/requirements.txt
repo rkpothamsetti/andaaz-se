@@ -3,3 +3,4 @@ uvicorn[standard]==0.32.*
 boto3[crt]>=1.40
 strands-agents>=1.0
 python-dotenv>=1.0
+google-genai>=1.0

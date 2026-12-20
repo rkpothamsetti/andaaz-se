@@ -25,7 +25,29 @@ sa") and what she *does* (the hand gesture, the colour of the suji). Transcripts
 - **Her own words.** Each step keeps the cook's original quote.
 - **Honest about gaps.** Anything the video doesn't show clearly is listed under *What we're not sure about*.
 
+**Live app:** https://main.d26u3kh2bmhyel.amplifyapp.com
+
 ## Architecture
+
+> **Current status (20 Dec 2026):** our new AWS project is still waiting for account verification, so
+> Amazon Bedrock and Amazon Transcribe are blocked for now (we have a support case open). While we wait, the
+> AI step runs on **Google Gemini**, which watches the whole video, audio included, in one call. Everything
+> else runs on AWS. The Bedrock + Transcribe + Strands pipeline is fully written and stays behind one
+> setting (`AI_PROVIDER=bedrock`), ready to switch on as soon as access is granted.
+
+**What's deployed now (`AI_PROVIDER=gemini`):**
+
+```mermaid
+flowchart LR
+    B[Browser<br/>React on AWS Amplify Hosting] -- presigned PUT --> S3[(Amazon S3<br/>videos)]
+    B -- REST --> L[AWS Lambda<br/>Function URL API]
+    L -- async self-invoke --> P[AWS Lambda<br/>pipeline worker]
+    P -- video --> G[Gemini<br/>watches + listens, returns timestamped recipe]
+    P -- validate + save --> DB[(Amazon DynamoDB<br/>jobs + recipes)]
+    B -- poll status / recipe --> L
+```
+
+**The full AWS AI pipeline (`AI_PROVIDER=bedrock`, written and waiting for account access):**
 
 ```mermaid
 flowchart LR
@@ -62,11 +84,12 @@ second*. Long silent stretches get camera-only moments, because cooks often work
 | Service | Job |
 |---|---|
 | **Amazon S3** | The browser uploads the video straight to S3 with a presigned URL, so large files never pass through our server. S3 also stores the audio, transcript, frames and intermediate JSON. A lifecycle rule deletes everything after 30 days. |
-| **Amazon Transcribe** | Hindi speech to text with **word-level timestamps**, which is what lets us line words up with frames. |
-| **Amazon Bedrock** | Claude models: Haiku for the per-moment vision, Sonnet for writing the recipe. We use the India (`in.*`) inference profiles so data stays in ap-south-1. |
+| **Amazon Transcribe** *(pending account access)* | Hindi speech to text with **word-level timestamps**, which is what lets us line words up with frames. |
+| **Amazon Bedrock** *(pending account access)* | Claude models: Haiku for the per-moment vision, Sonnet for writing the recipe. We use the India (`in.*`) inference profiles so data stays in ap-south-1. |
 | **Strands Agents** | AWS's open-source agent framework. It runs the recipe writer with tools and a validate-and-retry loop. |
 | **Amazon DynamoDB** | Job status (`EXTRACTING → TRANSCRIBING → FINDING_MOMENTS → WATCHING → WRITING → DONE`) and the final recipe. The UI polls it to show live progress. |
-| **AWS Amplify** | Hosts the React frontend and redeploys on every push. |
+| **AWS Lambda** | The whole backend: an API behind a Function URL, plus the processing worker, which the API starts with an asynchronous invoke so the browser never waits. It runs under a least-privilege IAM role that can only touch this bucket, this table and its own logs. |
+| **AWS Amplify Hosting** | Hosts the React frontend. |
 
 Everything runs in **ap-south-1 (Mumbai)**.
 
@@ -95,12 +118,27 @@ Process a video from the command line, without the UI:
 cd backend && python -m pipeline.run path/to/video.mp4
 ```
 
+**AI provider.** Set `AI_PROVIDER` in `backend/.env` to `gemini` (also set `GEMINI_API_KEY`), `bedrock`, or `mock`.
+
 **Mock mode.** Set `MOCK_AI=1` in `backend/.env` to skip Transcribe and Bedrock and return a clearly labelled
 sample recipe. This is useful for working on the UI. The recipe page shows a banner whenever mock data is
 shown.
 
 **Docker.** `docker build -t andaaz-se backend` gives you an image with ffmpeg included. On EC2, give the
 instance an IAM role and leave `AWS_PROFILE` unset.
+
+## Deploying to AWS (Lambda + Amplify)
+
+- **Backend:** the Lambda function `andaaz-se-api` (Python 3.12) in ap-south-1. Its handler is
+  `lambda_handler.handler` and it's served through a Function URL whose CORS only allows the Amplify domain
+  and localhost. The package contains `config.py`, `store.py`, `lambda_handler.py`, the `pipeline/` files
+  (`run`, `media`, `gemini`, `recipe_check`), `fixtures/`, and `google-genai` + `python-dotenv` built for
+  manylinux.
+- **Gemini key:** put `GEMINI_API_KEY` in `backend/.env`, then run `python scripts/set_ai_provider.py gemini`.
+  This copies the key into the Lambda environment without printing it. Run `python scripts/check_gemini.py`
+  to list the models your key can use.
+- **Frontend:** `frontend/.env.production` points at the Function URL. Run `npm run build`, zip `dist/`, and
+  deploy it to Amplify app `andaaz-se`, branch `main`, as a manual deployment.
 
 ## API
 
@@ -124,8 +162,10 @@ instance an IAM role and leave `AWS_PROFILE` unset.
 ## AI tools used
 
 - **Claude Code** (Anthropic, model Claude Opus 5.5) helped plan the architecture, set up the AWS CLI and
-  Agent Toolkit, write the backend, agent and frontend code, and draft this README.
-- **Claude models on Amazon Bedrock** (Haiku and Sonnet) run inside the product itself, as described above.
+  Agent Toolkit, write the backend, agent and frontend code, deploy to Lambda and Amplify, and draft this
+  README.
+- **Inside the product:** Google Gemini is the current AI step. Claude models on Amazon Bedrock (Haiku and
+  Sonnet, via Strands Agents) are the planned AI step once our account gets access.
 
 ## Team
 
