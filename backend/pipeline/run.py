@@ -45,7 +45,7 @@ def process(job_id: str) -> dict:
             recipe = _gemini(job_id, video, duration)
         else:
             recipe = _bedrock(job_id, video, duration)
-        store.update_job(job_id, "DONE", recipe=recipe, seconds=int(time.time() - t0), provider=PROVIDER)
+        store.update_job(job_id, "DONE", recipe=recipe, seconds=int(time.time() - t0), provider=PROVIDER, mock=False)
         return recipe
     except Exception as e:
         traceback.print_exc()

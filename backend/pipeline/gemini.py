@@ -16,7 +16,8 @@ from google.genai import types
 import store
 from pipeline.recipe_check import _parse_json, validate
 
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+# Tried in order; on overload (503) or rate limit (429) we fall back to the next model.
+MODELS = [m.strip() for m in os.getenv("GEMINI_MODEL", "gemini-3.5-flash,gemini-2.5-flash").split(",") if m.strip()]
 
 PROMPT = """You are watching a home-cooking video from an Indian kitchen. The cook speaks Hindi or Hinglish
 and cooks "andaaz se" (by feel), often without measuring. Turn it into a recipe that a nervous first-time cook
@@ -70,15 +71,39 @@ def _upload(client: genai.Client, video: Path, mime: str):
     return f
 
 
-def _ask(client: genai.Client, contents) -> str:
-    resp = client.models.generate_content(
-        model=MODEL, contents=contents,
+RETRYABLE = {404, 429, 500, 503}  # 404 = model not available to this key
+
+
+def _generate(client: genai.Client, model: str, contents):
+    return client.models.generate_content(
+        model=model, contents=contents,
         config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.3,
                                            max_output_tokens=16000),
     )
-    if not resp.text:
-        raise RuntimeError(f"Gemini returned no text (finish reason: {resp.candidates[0].finish_reason if resp.candidates else 'none'})")
-    return resp.text
+
+
+def _ask(client: genai.Client, contents) -> str:
+    """Try each model in MODELS (one retry each for overload); first success wins."""
+    errors = []
+    for model in MODELS:
+        for attempt in range(2):
+            try:
+                resp = _generate(client, model, contents)
+            except Exception as e:  # google.genai.errors.APIError carries .code
+                code = getattr(e, "code", None)
+                if code not in RETRYABLE:
+                    raise
+                errors.append(f"{model}: {code}")
+                if code == 404:
+                    break
+                time.sleep(4)
+                continue
+            if not resp.text:
+                reason = resp.candidates[0].finish_reason if resp.candidates else "none"
+                raise RuntimeError(f"Gemini returned no text (finish reason: {reason})")
+            print(f"gemini model used: {model}")
+            return resp.text
+    raise RuntimeError("All Gemini models are busy right now, please try again: " + "; ".join(errors))
 
 
 def recipe_from_video(job_id: str, video: Path, duration: float | None, mime: str = "video/mp4",
