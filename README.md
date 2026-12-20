@@ -84,28 +84,22 @@ phone width; on phones the video stays pinned at the top while you scroll the in
 **What's deployed now (`AI_PROVIDER=gemini`):**
 
 ```mermaid
-flowchart LR
-    subgraph Browser["Browser: React + Vite on AWS Amplify Hosting"]
-        UP[Upload page]
-        RV[Recipe page<br/>decoded pairs, scaler, timers]
-        CM[Cook Mode<br/>wake lock]
-    end
-    UP -- "1. POST /upload-url" --> API
-    UP -- "2. PUT video (presigned)" --> S3[(Amazon S3<br/>videos + recipe JSON<br/>30-day expiry)]
-    UP -- "3. POST /process/id" --> API
-    subgraph Lambda["AWS Lambda: andaaz-se-api (Function URL)"]
-        API[API handler]
-        W[Pipeline worker]
-    end
-    API -- "async self-invoke" --> W
-    W -- "download video" --> S3
-    W -- "Files API: whole video, audio included" --> G[Gemini<br/>model fallback list]
-    G -- "recipe JSON + timestamped transcript" --> W
-    W -- "validate; one auto-fix retry" --> W
-    W -- "status + recipe" --> DB[(Amazon DynamoDB<br/>recipes table)]
-    RV -- "4. poll GET /recipe/id" --> API
+flowchart TB
+    U["Browser · React on AWS Amplify Hosting<br/>upload · recipe page · Cook Mode"]
+    API["AWS Lambda · andaaz-se-api<br/>Function URL API"]
+    W["AWS Lambda · pipeline worker<br/>same function, async self-invoke"]
+    S3[("Amazon S3<br/>videos + recipe JSON")]
+    G["Gemini<br/>watches + listens to the whole video"]
+    DB[("Amazon DynamoDB<br/>job status + recipe")]
+
+    U -- "1 · get upload URL, start job" --> API
+    U -- "2 · PUT video (presigned)" --> S3
+    API -- "3 · async invoke" --> W
+    W -- "4 · read video" --> S3
+    W -- "5 · recipe JSON + transcript" --> G
+    W -- "6 · validate, save" --> DB
+    U -- "7 · poll status, get recipe + video link" --> API
     API --> DB
-    API -- "presigned GET for playback" --> S3
 ```
 
 How a job moves: `UPLOADED → EXTRACTING → TRANSCRIBING → WATCHING → DONE` (or `FAILED`). The UI maps each
