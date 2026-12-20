@@ -47,6 +47,8 @@ def update_job(job_id: str, status: str | None = None, **fields) -> None:
     for i, (k, v) in enumerate(fields.items()):
         if isinstance(v, (dict, list)):
             v = json.dumps(v, ensure_ascii=False)
+        elif isinstance(v, float):
+            v = Decimal(str(v))
         names[f"#k{i}"] = k
         values[f":v{i}"] = v
         sets.append(f"#k{i} = :v{i}")
