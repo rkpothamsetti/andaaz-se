@@ -1,0 +1,17 @@
+# secrets & env
+.env
+*.env.local
+# python
+venv/
+.venv/
+__pycache__/
+*.pyc
+# node
+node_modules/
+frontend/dist/
+# media & local work files
+*.mp4
+*.mov
+*.wav
+*.jpg
+work/
