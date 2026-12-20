@@ -7,6 +7,7 @@ CLI for testing without the frontend:
     python -m pipeline.run --job <jobId>          # re-process an uploaded job
 """
 import json
+import os
 import sys
 import time
 import traceback
@@ -28,6 +29,9 @@ def process(job_id: str) -> dict:
         audio = media.extract_audio(video, work / "audio.wav")
         store.upload_file(audio, f"{job_id}/audio.wav", "audio/wav")
 
+        if os.getenv("MOCK_AI") == "1":
+            return _mock(job_id, duration, t0)
+
         store.update_job(job_id, "TRANSCRIBING", duration=round(duration, 2))
         words = transcribe.run(job_id)
 
@@ -46,6 +50,22 @@ def process(job_id: str) -> dict:
         traceback.print_exc()
         store.update_job(job_id, "FAILED", error=f"{type(e).__name__}: {e}"[:1000])
         raise
+
+
+def _mock(job_id: str, duration: float, t0: float) -> dict:
+    """MOCK_AI=1: skip Transcribe + Bedrock and save a sample recipe scaled to this video's length.
+    Lets the upload flow and UI be built/tested while AWS AI services are unavailable."""
+    recipe = json.loads((Path(__file__).parent.parent / "fixtures" / "sample_recipe.json").read_text("utf-8"))
+    scale = duration / recipe.pop("_source_duration")
+    for item in recipe["ingredients"] + recipe["steps"]:
+        for k in ("timestamp", "end_timestamp"):
+            if isinstance(item.get(k), (int, float)):
+                item[k] = round(item[k] * scale, 1)
+    for status in ("TRANSCRIBING", "FINDING_MOMENTS", "WATCHING", "WRITING"):
+        store.update_job(job_id, status, duration=round(duration, 2))
+        time.sleep(1.5)
+    store.update_job(job_id, "DONE", recipe=recipe, seconds=int(time.time() - t0), mock=True)
+    return recipe
 
 
 def main(argv: list[str]) -> None:

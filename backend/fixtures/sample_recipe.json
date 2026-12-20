@@ -1,0 +1,112 @@
+{
+  "_source_duration": 180,
+  "title": "Suji ka Halwa",
+  "title_local": "सूजी का हलवा",
+  "summary": "SAMPLE DATA (mock mode) - soft, golden semolina halwa the way dadi makes it.",
+  "servings": "2-3",
+  "total_time_minutes": 20,
+  "ingredients": [
+    {
+      "name": "ghee",
+      "amount": "about 3 tbsp",
+      "original_phrase": "thoda sa ghee",
+      "confidence": "medium",
+      "timestamp": 12,
+      "note": "She pours straight from the jar - roughly 3 serving spoons."
+    },
+    {
+      "name": "suji (semolina)",
+      "amount": "about 1/2 cup",
+      "original_phrase": "ek katori suji",
+      "confidence": "high",
+      "timestamp": 25
+    },
+    {
+      "name": "sugar",
+      "amount": "about 1/3 cup",
+      "original_phrase": "andaaz se cheeni",
+      "confidence": "low",
+      "timestamp": 98,
+      "note": "Amount not clearly visible; adjust to taste."
+    },
+    {
+      "name": "water",
+      "amount": "about 1.5 cups",
+      "original_phrase": "teen katori paani",
+      "confidence": "high",
+      "timestamp": 80
+    },
+    {
+      "name": "cardamom (elaichi)",
+      "amount": "2-3 pods, crushed",
+      "original_phrase": "do-teen elaichi",
+      "confidence": "medium",
+      "timestamp": 140
+    },
+    {
+      "name": "chopped nuts",
+      "amount": "1 small handful (about 2 tbsp)",
+      "original_phrase": "ek mutthi meva",
+      "confidence": "low",
+      "timestamp": 152
+    }
+  ],
+  "steps": [
+    {
+      "n": 1,
+      "instruction": "Heat the ghee in a heavy kadhai on low flame.",
+      "visual_cue": "Ghee is fully melted and shimmering, not smoking.",
+      "heat": "low",
+      "timestamp": 10,
+      "end_timestamp": 22,
+      "dadi_says": "Pehle ghee garam karo, aanch dheemi rakhna.",
+      "tip": null
+    },
+    {
+      "n": 2,
+      "instruction": "Add the suji and stir continuously.",
+      "visual_cue": "Suji turns light golden and smells nutty, about 6-8 minutes.",
+      "heat": "low",
+      "timestamp": 25,
+      "end_timestamp": 75,
+      "dadi_says": "Jab tak rang badal jaye aur khushboo aaye, chalate raho.",
+      "tip": "Don't walk away - it burns quickly at the end."
+    },
+    {
+      "n": 3,
+      "instruction": "Carefully pour in the hot water while stirring.",
+      "visual_cue": "It splutters hard, then thickens within a minute.",
+      "heat": "low",
+      "timestamp": 80,
+      "end_timestamp": 96,
+      "dadi_says": "Dhyan se, chheente aayenge.",
+      "tip": "Stand back - the steam is very hot."
+    },
+    {
+      "n": 4,
+      "instruction": "Add the sugar and keep stirring until it dissolves.",
+      "visual_cue": "Halwa turns glossy and starts leaving the sides of the pan.",
+      "heat": "low",
+      "timestamp": 98,
+      "end_timestamp": 135,
+      "dadi_says": "Ab cheeni daalo, andaaz se.",
+      "tip": null
+    },
+    {
+      "n": 5,
+      "instruction": "Add crushed cardamom and nuts, mix, and switch off the flame.",
+      "visual_cue": "Ghee starts separating at the edges.",
+      "heat": "off",
+      "timestamp": 140,
+      "end_timestamp": 170,
+      "dadi_says": "Jab ghee chhod de, tab ready hai.",
+      "tip": null
+    }
+  ],
+  "tips": [
+    "Use a heavy-bottomed pan so the suji roasts evenly."
+  ],
+  "uncertainties": [
+    "Sugar amount was not clearly visible - start with less and taste."
+  ]
+}
