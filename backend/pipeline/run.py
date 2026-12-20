@@ -2,6 +2,11 @@
 
 UPLOADED -> EXTRACTING -> TRANSCRIBING -> FINDING_MOMENTS -> WATCHING -> WRITING -> DONE  (or FAILED)
 
+AI_PROVIDER picks the AI step:
+    gemini   Google Gemini watches the whole video (no ffmpeg; used on Lambda)
+    bedrock  ffmpeg + Amazon Transcribe + Claude on Bedrock + Strands agent
+    mock     sample recipe, no AI calls (UI testing)
+
 CLI for testing without the frontend:
     python -m pipeline.run path/to/video.mp4      # uploads, processes, prints the recipe
     python -m pipeline.run --job <jobId>          # re-process an uploaded job
@@ -15,7 +20,9 @@ from pathlib import Path
 
 import config
 import store
-from pipeline import agent, media, moments, transcribe
+from pipeline import media
+
+PROVIDER = "mock" if os.getenv("MOCK_AI") == "1" else os.getenv("AI_PROVIDER", "gemini").lower()
 
 
 def process(job_id: str) -> dict:
@@ -25,31 +32,50 @@ def process(job_id: str) -> dict:
     try:
         store.update_job(job_id, "EXTRACTING")
         video = store.download_file(store.video_key(job_id), work / "video.mp4")
-        duration = media.duration_seconds(video)
-        audio = media.extract_audio(video, work / "audio.wav")
-        store.upload_file(audio, f"{job_id}/audio.wav", "audio/wav")
+        try:
+            duration = media.duration_seconds(video)
+        except RuntimeError:
+            duration = None  # no ffprobe (e.g. on Lambda); the frontend reads the length from the player
+        if duration:
+            store.update_job(job_id, duration=round(duration, 2))
 
-        if os.getenv("MOCK_AI") == "1":
-            return _mock(job_id, duration, t0)
-
-        store.update_job(job_id, "TRANSCRIBING", duration=round(duration, 2))
-        words = transcribe.run(job_id)
-
-        store.update_job(job_id, "FINDING_MOMENTS", wordCount=len(words))
-        ms = moments.build(job_id, video, words)
-
-        store.update_job(job_id, "WATCHING", momentCount=len(ms))
-        described = agent.watch(job_id, ms)
-
-        store.update_job(job_id, "WRITING")
-        recipe = agent.write(job_id, described, duration)
-
-        store.update_job(job_id, "DONE", seconds=int(time.time() - t0))
+        if PROVIDER == "mock":
+            return _mock(job_id, duration or 180.0, t0)
+        if PROVIDER == "gemini":
+            recipe = _gemini(job_id, video, duration)
+        else:
+            recipe = _bedrock(job_id, video, duration)
+        store.update_job(job_id, "DONE", recipe=recipe, seconds=int(time.time() - t0), provider=PROVIDER)
         return recipe
     except Exception as e:
         traceback.print_exc()
         store.update_job(job_id, "FAILED", error=f"{type(e).__name__}: {e}"[:1000])
         raise
+
+
+def _gemini(job_id: str, video: Path, duration: float | None) -> dict:
+    from pipeline import gemini
+    store.update_job(job_id, "TRANSCRIBING")  # Gemini is ingesting the video + audio
+    return gemini.recipe_from_video(job_id, video, duration,
+                                    on_watching=lambda: store.update_job(job_id, "WATCHING"))
+
+
+def _bedrock(job_id: str, video: Path, duration: float | None) -> dict:
+    from pipeline import agent, moments, transcribe
+    audio = media.extract_audio(video, video.parent / "audio.wav")
+    store.upload_file(audio, f"{job_id}/audio.wav", "audio/wav")
+
+    store.update_job(job_id, "TRANSCRIBING")
+    words = transcribe.run(job_id)
+
+    store.update_job(job_id, "FINDING_MOMENTS", wordCount=len(words))
+    ms = moments.build(job_id, video, words)
+
+    store.update_job(job_id, "WATCHING", momentCount=len(ms))
+    described = agent.watch(job_id, ms)
+
+    store.update_job(job_id, "WRITING")
+    return agent.write(job_id, described, duration)
 
 
 def _mock(job_id: str, duration: float, t0: float) -> dict:
