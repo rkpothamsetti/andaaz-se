@@ -24,4 +24,6 @@ ALLOWED_ORIGINS = [x.strip() for x in os.getenv("ALLOWED_ORIGINS", "http://local
 # Cost / latency guards: at most MAX_MOMENTS moments, 2 frames each.
 MAX_MOMENTS = int(os.getenv("MAX_MOMENTS", "20"))
 FRAME_WIDTH = int(os.getenv("FRAME_WIDTH", "640"))
+# Folder holding ffmpeg/ffprobe if they are not on PATH (e.g. right after a winget install).
+FFMPEG_DIR = os.getenv("FFMPEG_DIR", "")
 WORK_DIR = Path(os.getenv("WORK_DIR", Path(__file__).parent / "work"))

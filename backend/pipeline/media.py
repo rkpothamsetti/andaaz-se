@@ -8,7 +8,8 @@ import config
 
 
 def _bin(name: str) -> str:
-    path = shutil.which(name)
+    path = shutil.which(name, path=config.FFMPEG_DIR) if config.FFMPEG_DIR else None
+    path = path or shutil.which(name)
     if not path:
         raise RuntimeError(f"{name} not found on PATH. Install ffmpeg (Windows: winget install Gyan.FFmpeg).")
     return path
