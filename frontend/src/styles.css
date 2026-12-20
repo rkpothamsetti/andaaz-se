@@ -273,6 +273,7 @@ main { flex: 1; }
 .timer strong { display: block; font-family: var(--font-head); font-size: 22px; font-variant-numeric: tabular-nums; }
 .timer small { color: var(--muted); }
 .timer .icon-btn { margin-left: auto; }
+body:has(.cook) .timers { bottom: 100px; }
 .timer.ring { background: var(--saffron); animation: shake .5s ease-in-out infinite; }
 @keyframes shake { 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
 

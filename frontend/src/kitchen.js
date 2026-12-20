@@ -34,7 +34,19 @@ export function scaleAmount(amount, factor) {
     if (!isFinite(v)) return tok
     const trailing = tok.match(/\s+$/)?.[0] || ''
     return niceNumber(v * factor) + trailing
-  })
+  }).replace(UNIT, (m, n, unit) => tidyUnit(n, unit) || m)
+}
+
+// After scaling, big amounts read better in the next unit up: "2000 g" -> "2 kg", "12 tbsp" -> "¾ cup".
+const UNIT = /(\d+(?:\.\d+)?)\s*(g|ml|tsp|tbsp)\b/i
+const UP = { g: [1000, 'kg'], ml: [1000, 'L'], tsp: [3, 'tbsp', 6], tbsp: [16, 'cup', 8] }
+function tidyUnit(n, unit) {
+  const [per, next, min = per] = UP[unit.toLowerCase()]
+  const v = parseFloat(n)
+  if (v < min) return null
+  const up = v / per
+  if (Math.abs(up * 4 - Math.round(up * 4)) > 0.01) return null // only clean ¼ steps
+  return `${niceNumber(up)} ${next}`
 }
 
 /** Pretty-print fractions already in an amount ("1/2 cup" -> "½ cup"). */
